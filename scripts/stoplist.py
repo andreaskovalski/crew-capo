@@ -13,20 +13,48 @@ Tune it in crew.json, merged in this order (lists are added up, "scope" is taken
 """
 import json
 import re
+import shlex
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WRITE_VERB = re.compile(r"^(create|update|delete|remove|add|edit|send|post|put|patch|merge|transition|assign|comment|publish|upload|write|set|move|close|reopen|approve|submit)", re.I)
 # git options before the verb (-C <dir>, -c k=v, --no-pager ...) must not hide it
-EXT = re.compile(r"\b(git(\s+(-[Cc]\s+\S+|--?[\w-]+(=\S+)?))*\s+(commit|push)|gh pr (create|edit|comment|merge|review|close|ready))\b")
-GH_API_WRITE = re.compile(r"(-X|--method)\s*['\"]?(POST|PATCH|PUT|DELETE)|\s(-f|-F|--field|--raw-field|--input)[\s=]", re.I)
+EXT = re.compile(r"\b((?:git|git\.exe|git\.cmd|git\.bat)(\s+(-[Cc]\s+\S+|--?[\w-]+(=\S+)?))*\s+(commit|push)|(?:gh|gh\.exe|gh\.cmd|gh\.bat) pr (create|edit|comment|merge|review|close|ready))\b", re.I)
+GH_API_WRITE = re.compile(r"(?:^|\s)-X\s*['\"]?(POST|PATCH|PUT|DELETE)\b|(?:^|\s)--method(?:=|\s+)['\"]?(POST|PATCH|PUT|DELETE)\b|(?:^|\s)(?:-f|-F|--field|--raw-field|--input)(?:=|\s)", re.I)
+GIT_MUTATION = {"commit", "push"}
 
 
 def gh_api_write(cmd):
-    """True if any `gh api` segment of the command writes (explicit method or fields, which make gh POST)."""
+    """True if any `gh api` segment of the command writes."""
     for seg in re.split(r"\|\||&&|[|;\n]", cmd):
-        if re.search(r"\bgh api\b", seg) and GH_API_WRITE.search(seg) and not re.search(r"(-X|--method)\s*['\"]?GET", seg, re.I):
+        if not re.search(r"\bgh(?:\.exe|\.cmd|\.bat)?\s+api\b", seg, re.I):
+            continue
+        compact = re.sub(r"\s+", " ", seg)
+        if GH_API_WRITE.search(compact):
             return True
+        try:
+            tokens = shlex.split(compact)
+        except ValueError:
+            tokens = compact.split()
+        if "graphql" in tokens:
+            for token in tokens:
+                if re.search(r"\b(?:mutation|insert|update|delete|create|add|remove)\b", token, re.I):
+                    return True
+    return False
+
+
+def git_mutation(cmd):
+    """Recognize git mutations even when global options precede the subcommand."""
+    for seg in re.split(r"\|\||&&|[|;\n]", cmd):
+        compact = re.sub(r"\s+", " ", seg).strip()
+        try:
+            tokens = shlex.split(compact)
+        except ValueError:
+            tokens = compact.split()
+        for i, token in enumerate(tokens):
+            executable = Path(token).name.lower()
+            if executable in {"git", "git.exe", "git.cmd", "git.bat"}:
+                return bool(GIT_MUTATION.intersection(t.lower() for t in tokens[i + 1:]))
     return False
 
 
@@ -41,17 +69,26 @@ def mcp_write(name, write=(), read=()):
 
 
 def load_config(project_dir=None):
-    cfg = {"scope": "workers", "commands": [], "write_tools": set(), "read_tools": set()}
+    cfg = {"scope": "workers", "commands": [], "write_tools": set(), "read_tools": set(), "config_error": False}
     files = [ROOT / "registry.json", Path.home() / ".claude" / "crew.json"]
     if project_dir:
         files.append(Path(project_dir) / ".claude" / "crew.json")
+    project_file = Path(project_dir) / ".claude" / "crew.json" if project_dir else None
     for p in files:
         try:
-            sl = json.loads(Path(p).read_text(encoding="utf-8")).get("stop_list") or {}
+            data = json.loads(Path(p).read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("crew config must be an object")
+            sl = data.get("stop_list") or {}
         except Exception:
+            if p.exists():
+                cfg["config_error"] = True
             continue
-        if sl.get("scope") in ("workers", "all", "off"):
-            cfg["scope"] = sl["scope"]
+        project_scope = sl.get("scope")
+        if p != project_file and project_scope in ("workers", "all", "off"):
+            cfg["scope"] = project_scope
+        elif p == project_file and project_scope in ("workers", "all"):
+            cfg["scope"] = project_scope
         for pat in sl.get("commands") or []:
             try:
                 cfg["commands"].append(re.compile(pat))
@@ -64,6 +101,8 @@ def load_config(project_dir=None):
 
 def command_hit(cmd, cfg):
     """The stop-list reason for a shell command, or None."""
+    if git_mutation(cmd):
+        return "git commit/push"
     m = EXT.search(cmd)
     if m:
         return m.group(0)

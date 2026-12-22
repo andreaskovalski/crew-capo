@@ -15,6 +15,7 @@ sys.path.insert(0, str(SCRIPTS))
 import hook  # noqa: E402
 import launch_worker  # noqa: E402
 import report  # noqa: E402
+import end_worker  # noqa: E402
 
 
 def run(script, *args, cwd=None, stdin=None, home=None):
@@ -213,6 +214,20 @@ class ReportTest(unittest.TestCase):
             errs, _, _ = report.validate(self.draft(d, "| 1 | works | browser | a.py |"), Path(d))
             self.assertTrue(errs)
 
+    def test_windows_absolute_and_unc_paths_are_recognized(self):
+        for evidence in (r"C:\repo\shot.png", r"\\server\share\shot.log"):
+            errs, _, _ = report.validate(self.draft(".", f"| 1 | works | browser | {evidence} |"), Path("."))
+            self.assertTrue(any("Evidence" in e or "evidence" in e for e in errs))
+        errs, _, _ = report.validate(self.draft(".", r"| 1 | works | code only | C:\repo\a.py:12 |"), Path("."))
+        self.assertTrue(any("C:\\repo\\a.py" in e for e in errs))
+
+    def test_report_number_uses_maximum_and_preserves_gaps(self):
+        with tempfile.TemporaryDirectory() as d:
+            directory = Path(d)
+            (directory / "001.md").write_text("x")
+            (directory / "003.md").write_text("x")
+            self.assertEqual(report.next_report_path(directory).name, "004.md")
+
 
 class TerminalPlanTest(unittest.TestCase):
     def test_terminal_plan_per_os(self):
@@ -221,6 +236,9 @@ class TerminalPlanTest(unittest.TestCase):
         lw = importlib.import_module("launch_worker")
         self.assertEqual(lw.terminal_plan("nt", "run.cmd")[:2], ["cmd", "/k"])
         self.assertEqual(lw.terminal_plan("darwin", "run.sh")[0], "osascript")
+        quoted = lw.terminal_plan("darwin", "/tmp/John Doe/run.sh")[2]
+        self.assertIn("John Doe", quoted)
+        self.assertIn("'", quoted)
         self.assertEqual(lw.terminal_plan("linux", "run.sh", which=lambda n: n if n == "konsole" else None)[0], "konsole")
         self.assertIsNone(lw.terminal_plan("linux", "run.sh", which=lambda n: None))
 
@@ -297,9 +315,16 @@ class GuardTest(unittest.TestCase):
 
     def test_worker_stop_list_asks(self):
         self.assertEqual(self.decide("Bash", command="git -C x commit -m y"), "ask")
+        self.assertEqual(self.decide("Bash", command="git --git-dir /tmp/repo commit -m y"), "ask")
+        self.assertEqual(self.decide("Bash", command="git --work-tree /tmp push origin main"), "ask")
+        self.assertEqual(self.decide("PowerShell", command="git.exe -C x push origin main"), "ask")
+        self.assertEqual(self.decide("PowerShell", command="gh.exe api repos/o/r/issues --method POST"), "ask")
         self.assertEqual(self.decide("PowerShell", command="git push origin main"), "ask")
         self.assertEqual(self.decide("Bash", command="gh pr create --fill"), "ask")
         self.assertEqual(self.decide("Bash", command="gh api repos/o/r/issues -f title=x"), "ask")
+        self.assertEqual(self.decide("Bash", command="gh api repos/o/r/issues --method=POST"), "ask")
+        self.assertEqual(self.decide("Bash", command="gh api graphql -f query='mutation { addPullRequestReview { clientMutationId } }'"), "ask")
+        self.assertIsNone(self.decide("Bash", command="gh api repos/o/r/issues --method GET"))
         self.assertEqual(self.decide("mcp__tracker__create_issue"), "ask")
 
     def test_reads_and_other_sessions_pass(self):
@@ -316,11 +341,13 @@ class GuardTest(unittest.TestCase):
         cfg.write_text(json.dumps({"stop_list": {"scope": "all"}}), encoding="utf-8")
         self.assertEqual(self.decide("Bash", sid="any", command="git push"), "ask")
         cfg.write_text(json.dumps({"stop_list": {"scope": "off"}}), encoding="utf-8")
-        self.assertIsNone(self.decide("Bash", command="git push"))
+        self.assertEqual(self.decide("Bash", command="git push"), "ask")
 
-    def test_bad_input_passes_silently(self):
+    def test_bad_input_fails_closed(self):
         r = run("guard.py", stdin="not json", home=self.home)
-        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertEqual(r.returncode, 0)
+        out = json.loads(r.stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "ask")
 
     def test_launch_records_sid(self):
         d = Path(tempfile.mkdtemp())
@@ -420,6 +447,11 @@ class EndWorkerTest(unittest.TestCase):
         self.assertIn("claude --resume " + self.sid, r.stdout)
         self.assertFalse((self.crew / "sid").exists())
         self.assertTrue((self.crew / "watchdog.stop").exists())
+
+    def test_process_match_supports_session_id_and_resume(self):
+        self.assertTrue(end_worker.process_line_matches(f"claude --session-id {self.sid}", self.sid))
+        self.assertTrue(end_worker.process_line_matches(f"node claude --resume {self.sid}", self.sid))
+        self.assertFalse(end_worker.process_line_matches(f"claude --resume another-session", self.sid))
 
 
 if __name__ == "__main__":

@@ -19,10 +19,15 @@ def find_transcript(sid):
     return next(root.glob(f"*/{sid}.jsonl"), None) if root.exists() else None
 
 
+def process_line_matches(line, sid):
+    return sid in line and ("--session-id" in line or "--resume" in line)
+
+
 def processes(sid):
     """(pid, name) of claude processes whose command line names this session id."""
     if os.name == "nt":
-        ps = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*--session-id*" + sid + "*' } | "
+        ps = ("Get-CimInstance Win32_Process | Where-Object { ($_.CommandLine -like '*--session-id*" + sid +
+              "*') -or ($_.CommandLine -like '*--resume*" + sid + "*') } | "
               "ForEach-Object { \"$($_.ProcessId) $($_.Name)\" }")
         try:
             out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
@@ -34,7 +39,8 @@ def processes(sid):
             out = subprocess.run(["ps", "-eo", "pid=,comm=,args="], capture_output=True, text=True, timeout=30).stdout
         except (OSError, subprocess.SubprocessError):
             return []
-        out = "\n".join(" ".join(l.split()[:2]) for l in out.splitlines() if "--session-id" in l and sid in l)
+        out = "\n".join(" ".join(l.split()[:2]) for l in out.splitlines()
+                        if process_line_matches(l, sid))
     found = []
     for line in out.splitlines():
         parts = line.split(None, 1)

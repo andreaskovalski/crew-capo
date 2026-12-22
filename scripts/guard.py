@@ -31,6 +31,12 @@ def is_worker(sid):
 
 def decide(event):
     cfg = load_config(event.get("cwd"))
+    if cfg["config_error"]:
+        return {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": "crew-capo: crew configuration could not be evaluated; approval is required.",
+        }}
     if cfg["scope"] == "off" or (cfg["scope"] == "workers" and not is_worker(event.get("session_id"))):
         return None
     name, inp = event.get("tool_name") or "", event.get("tool_input") or {}
@@ -49,9 +55,16 @@ def decide(event):
 
 def main():
     try:
-        out = decide(json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}"))
+        event = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
+        if not isinstance(event, dict):
+            raise ValueError("hook input must be an object")
+        out = decide(event)
     except Exception:
-        return
+        out = {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": "crew-capo: hook input could not be evaluated; approval is required.",
+        }}
     if out:
         print(json.dumps(out))
 

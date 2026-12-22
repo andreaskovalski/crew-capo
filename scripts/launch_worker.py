@@ -79,7 +79,9 @@ def terminal_plan(system, script, which=shutil.which):
     if system == "nt":
         return ["cmd", "/k", str(script)]
     if system == "darwin":
-        return ["osascript", "-e", f'tell application "Terminal" to do script "bash {script}"', "-e", 'tell application "Terminal" to activate']
+        bash_script = shlex.quote(str(script)).replace("\\", "\\\\").replace('"', '\\"')
+        command = f'tell application "Terminal" to do script "bash {bash_script}"'
+        return ["osascript", "-e", command, "-e", 'tell application "Terminal" to activate']
     for term, flag in (("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("konsole", "-e"), ("xterm", "-e")):
         if which(term):
             return [term, flag, "bash", str(script)]

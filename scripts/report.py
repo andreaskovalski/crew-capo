@@ -26,7 +26,11 @@ from pathlib import Path
 
 VERIFIED = {"browser", "unit test", "code only"}
 STATUSES = {"DONE", "AWAITING_USER_INPUT", "BLOCKED"}
-FILE_RE = re.compile(r"([\w./~-]+\.[A-Za-z0-9]{1,5})(?::\d+(?:-\d+)?)?")
+FILE_RE = re.compile(
+    r"(?<![\w.-])(?P<path>"
+    r"(?:[A-Za-z]:[\\/][^\s|]+|\\\\[^\s|]+|[\w./~-]+\.[A-Za-z0-9]{1,5})"
+    r")(?P<line>:\d+(?:-\d+)?)?(?!\w)"
+)
 BASE = Path.home() / ".claude" / "crew"
 
 
@@ -63,12 +67,18 @@ def validate(text, root):
         counts[how] += 1
         files = []
         for mm in FILE_RE.finditer(ev):
-            p = Path(mm.group(1)).expanduser()
-            p = p if p.is_absolute() else root / p
+            evidence = mm.group("path")
+            if mm.group("line") is None and re.match(r"^(?:[A-Za-z]:[\\/]|\\\\)", evidence):
+                line_suffix = re.search(r"^(.*):\d+(?:-\d+)?$", evidence)
+                if line_suffix:
+                    evidence = line_suffix.group(1)
+            p = Path(evidence).expanduser()
+            windows_path = bool(re.match(r"^(?:[A-Za-z]:[\\/]|\\\\)", evidence))
+            p = p if p.is_absolute() or windows_path else root / p
             if p.is_file():
                 files.append(p)
-            elif "/" in mm.group(1) or mm.group(1).split(".")[-1].lower() in {"png", "jpg", "har", "log", "txt", "json"}:
-                errs.append(f"fact {num}: evidence file not found: {mm.group(1)}")
+            elif "/" in evidence or "\\" in evidence or evidence.split(".")[-1].lower() in {"png", "jpg", "har", "log", "txt", "json"}:
+                errs.append(f"fact {num}: evidence file not found: {evidence}")
         if not ev.strip():
             errs.append(f"fact {num}: empty Evidence")
         elif not files:
@@ -85,6 +95,14 @@ def head(root):
         return subprocess.run(["git", "-C", str(root), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     except Exception:
         return ""
+
+
+def next_report_path(directory):
+    numbers = []
+    for p in directory.glob("*.md"):
+        if p.stem.isdigit():
+            numbers.append(int(p.stem))
+    return directory / f"{(max(numbers) if numbers else 0) + 1:03d}.md"
 
 
 def main():
@@ -112,12 +130,17 @@ def main():
         return
     d = BASE / key / "reports"
     d.mkdir(parents=True, exist_ok=True)
-    n = len(list(d.glob("*.md"))) + 1
-    out = d / f"{n:03d}.md"
     body = text.rstrip() + f"\n\n## Receipt\nVerified-by summary: {summary}\n"
     body += f"time: {time.strftime('%Y-%m-%dT%H:%M:%S')}  git HEAD: {head(root)}\n"
     body += "".join(f"{h}  {p}\n" for p, h in receipts)
-    out.write_text(body, encoding="utf-8")
+    while True:
+        out = next_report_path(d)
+        try:
+            with out.open("x", encoding="utf-8") as f:
+                f.write(body)
+            break
+        except FileExistsError:
+            continue
     print(f"SAVED {out} ({summary})")
 
 
