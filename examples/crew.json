@@ -1,0 +1,11 @@
+{
+  "agents": [
+    {
+      "agent": "security-reviewer",
+      "model": "sonnet",
+      "use_for": "Review a diff for security problems (injection, authz, secrets, unsafe deserialization)",
+      "brief": "base and head refs or a diff path; expects findings as path:line with severity, plus what was not reviewed."
+    }
+  ],
+  "disable": []
+}

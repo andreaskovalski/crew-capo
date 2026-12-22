@@ -1,0 +1,11 @@
+{
+  "name": "crew-capo",
+  "owner": { "name": "Andrzej Kowalczuk" },
+  "plugins": [
+    {
+      "name": "crew-capo",
+      "source": "./",
+      "description": "Cheap-model subagents plus a capo supervisor with cost tracking and human approval gates. Add your own agents."
+    }
+  ]
+}
