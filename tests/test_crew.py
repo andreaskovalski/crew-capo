@@ -221,6 +221,10 @@ class ReportTest(unittest.TestCase):
         errs, _, _ = report.validate(self.draft(".", r"| 1 | works | code only | C:\repo\a.py:12 |"), Path("."))
         self.assertTrue(any("C:\\repo\\a.py" in e for e in errs))
 
+    def test_windows_path_trailing_punctuation_is_stripped(self):
+        errs, _, _ = report.validate(self.draft(".", r"| 1 | works | browser | see C:\repo\shot.png, then |"), Path("."))
+        self.assertTrue(any("C:\\repo\\shot.png" in e and "png," not in e for e in errs), errs)
+
     def test_report_number_uses_maximum_and_preserves_gaps(self):
         with tempfile.TemporaryDirectory() as d:
             directory = Path(d)
@@ -342,6 +346,21 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.decide("Bash", sid="any", command="git push"), "ask")
         cfg.write_text(json.dumps({"stop_list": {"scope": "off"}}), encoding="utf-8")
         self.assertEqual(self.decide("Bash", command="git push"), "ask")
+
+    def test_non_mutating_lookalikes_pass(self):
+        self.assertIsNone(self.decide("Bash", command="git stash push -m wip"))
+        self.assertIsNone(self.decide("Bash", command="git log --grep push"))
+        self.assertIsNone(self.decide("Bash", command="git -c core.pager=cat show commit"))
+        self.assertIsNone(self.decide("Bash", command="gh api -X GET repos/o/r/issues -f state=open"))
+        self.assertEqual(self.decide("Bash", command="git -c user.name=x commit -m y"), "ask")
+        self.assertEqual(self.decide("Bash", command="gh api -X GET graphql -f query='mutation { x }'"), "ask")
+
+    def test_broken_config_asks_only_workers(self):
+        cfg = self.proj / ".claude" / "crew.json"
+        cfg.parent.mkdir()
+        cfg.write_text("{broken", encoding="utf-8")
+        self.assertEqual(self.decide("Bash", command="ls"), "ask")
+        self.assertIsNone(self.decide("Bash", sid="other", command="git push"))
 
     def test_bad_input_fails_closed(self):
         r = run("guard.py", stdin="not json", home=self.home)

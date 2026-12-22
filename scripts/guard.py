@@ -32,6 +32,9 @@ def is_worker(sid):
 def decide(event):
     cfg = load_config(event.get("cwd"))
     if cfg["config_error"]:
+        # fail closed only where the stop list matters by default: worker sessions
+        if not is_worker(event.get("session_id")):
+            return None
         return {"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",
@@ -54,12 +57,20 @@ def decide(event):
 
 
 def main():
+    event = None
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
         if not isinstance(event, dict):
+            event = None
             raise ValueError("hook input must be an object")
         out = decide(event)
     except Exception:
+        # unreadable input: ask; readable input from a non-worker session: stay out of the way
+        try:
+            if event is not None and not is_worker(event.get("session_id")):
+                return
+        except Exception:
+            pass
         out = {"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",

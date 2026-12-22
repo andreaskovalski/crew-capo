@@ -17,7 +17,7 @@ A Claude Code plugin that keeps long tasks cheap and under control. It works wit
 
 ## Requirements
 
-- Claude Code, and Python 3.8+ (standard library only) for the scripts and the session-start hook. Works on Windows, macOS and Linux; where `python3` is missing the hook tries `python`, then `py -3`, and the skill uses the same fallback.
+- Claude Code, and Python 3.9+ (standard library only) for the scripts and the session-start hook. Works on Windows, macOS and Linux; where `python3` is missing the hook tries `python`, then `py -3`, and the skill uses the same fallback.
 - A terminal for the worker session. `launch_worker.py --open` opens one for you (Windows console, macOS Terminal, or x-terminal-emulator/gnome-terminal/konsole/xterm on Linux); otherwise you paste two printed lines into any shell.
 - `gh` (GitHub CLI), logged in, only for PR watching (`pr_watch.py`).
 - Models: no model name is required. Run the capo on the strongest model your plan offers. Workers default to `sonnet`; pass `--model` to `launch_worker.py` for any other alias or model id your plan has. The monitor then warns if the worker answers on a different model than it was launched with.

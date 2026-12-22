@@ -68,6 +68,8 @@ def validate(text, root):
         files = []
         for mm in FILE_RE.finditer(ev):
             evidence = mm.group("path")
+            if re.match(r"^(?:[A-Za-z]:[\\/]|\\\\)", evidence):
+                evidence = evidence.rstrip(",;)'\".")
             if mm.group("line") is None and re.match(r"^(?:[A-Za-z]:[\\/]|\\\\)", evidence):
                 line_suffix = re.search(r"^(.*):\d+(?:-\d+)?$", evidence)
                 if line_suffix:

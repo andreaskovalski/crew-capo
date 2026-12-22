@@ -20,8 +20,13 @@ ROOT = Path(__file__).resolve().parent.parent
 WRITE_VERB = re.compile(r"^(create|update|delete|remove|add|edit|send|post|put|patch|merge|transition|assign|comment|publish|upload|write|set|move|close|reopen|approve|submit)", re.I)
 # git options before the verb (-C <dir>, -c k=v, --no-pager ...) must not hide it
 EXT = re.compile(r"\b((?:git|git\.exe|git\.cmd|git\.bat)(\s+(-[Cc]\s+\S+|--?[\w-]+(=\S+)?))*\s+(commit|push)|(?:gh|gh\.exe|gh\.cmd|gh\.bat) pr (create|edit|comment|merge|review|close|ready))\b", re.I)
-GH_API_WRITE = re.compile(r"(?:^|\s)-X\s*['\"]?(POST|PATCH|PUT|DELETE)\b|(?:^|\s)--method(?:=|\s+)['\"]?(POST|PATCH|PUT|DELETE)\b|(?:^|\s)(?:-f|-F|--field|--raw-field|--input)(?:=|\s)", re.I)
+GH_API_WRITE = re.compile(r"(?:^|\s)-X\s*['\"]?(POST|PATCH|PUT|DELETE)\b|(?:^|\s)--method(?:=|\s+)['\"]?(POST|PATCH|PUT|DELETE)\b", re.I)
+GH_API_GET = re.compile(r"(?:^|\s)(?:-X\s*|--method(?:=|\s+))['\"]?GET\b", re.I)
+# fields make gh send POST unless the method is set to GET explicitly
+GH_API_FIELDS = re.compile(r"(?:^|\s)(?:-f|-F|--field|--raw-field|--input)(?:=|\s)")
 GIT_MUTATION = {"commit", "push"}
+# git global options that take their value as the next token
+GIT_OPT_ARG = {"-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
 
 
 def gh_api_write(cmd):
@@ -31,6 +36,8 @@ def gh_api_write(cmd):
             continue
         compact = re.sub(r"\s+", " ", seg)
         if GH_API_WRITE.search(compact):
+            return True
+        if GH_API_FIELDS.search(compact) and not GH_API_GET.search(compact):
             return True
         try:
             tokens = shlex.split(compact)
@@ -54,7 +61,13 @@ def git_mutation(cmd):
         for i, token in enumerate(tokens):
             executable = Path(token).name.lower()
             if executable in {"git", "git.exe", "git.cmd", "git.bat"}:
-                return bool(GIT_MUTATION.intersection(t.lower() for t in tokens[i + 1:]))
+                rest = tokens[i + 1:]
+                j = 0
+                while j < len(rest) and rest[j].startswith("-"):
+                    j += 2 if rest[j] in GIT_OPT_ARG or rest[j] == "-C" else 1
+                if j < len(rest) and rest[j].lower() in GIT_MUTATION:
+                    return True
+                break
     return False
 
 
