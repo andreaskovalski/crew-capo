@@ -186,8 +186,8 @@ class LaunchTest(unittest.TestCase):
             launch_worker.build("a b;c", "m", None, None, Path("."), "s")
 
     def test_project_dir_name_matches_claude_code_scheme(self):
-        self.assertEqual(launch_worker.project_dir(Path("e:/proj")).name, "e--proj" if sys.platform == "win32" else launch_worker.project_dir(Path("e:/proj")).name)
-        self.assertEqual(re.sub(r"[^A-Za-z0-9]", "-", "/home/a/my.proj"), "-home-a-my-proj")
+        self.assertEqual(launch_worker.project_dir(Path("e:/proj")).name, "e--proj")
+        self.assertEqual(launch_worker.project_dir(Path("/home/a/my.proj")).name, "-home-a-my-proj")
 
 
 class ReportTest(unittest.TestCase):
