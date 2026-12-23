@@ -64,8 +64,10 @@ same item, and 5 of 6 touched one trap. Verdict by the pre-registered rule: **no
 ## Conclusions
 
 - **capo:** about 2–3x the cost and about 2x the wall time of a single session, with no measurable quality
-  gain in round 2. Its round 1 lead was within judge noise and came with reports twice as long. It is marked experimental.
-- **crew:** quality equal to solo on all three task types, cost from about 20% higher to about 6% lower, and a
+  gain in round 2. In round 1 it scored 5.5–5.75 points above solo and crew. That is more than the judge noise
+  (up to 3.5), but it rests on a single capo run, and its reports were twice as long, which may bias the judge. It is marked experimental.
+- **crew:** in round 1 (analysis) it scored above solo in all 3 independent pairs (+11, +7, +4 points; judge
+  noise up to 3.5). Rounds 2 and 3 (code changes) showed no difference. Cost ranged from about 20% higher (round 2) to lower (rounds 1 and 3), with a
   smaller main-session context. Its one consistent edge is an independent review of the diff, now
   mandatory. That review did not catch every gap: in round 3 it missed duplicate toasts that the solo runs fixed on their own.
 - Samples are small (n = 1–3 per arm, one codebase). Treat every number here as preliminary.
