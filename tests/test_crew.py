@@ -114,7 +114,8 @@ class RegistryTest(unittest.TestCase):
         stdin = json.dumps({"cwd": str(ROOT)})
         short = json.loads(run("hook.py", stdin=stdin).stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("crew-capo:code-scout", short)
-        self.assertIn("one Grep", short)
+        self.assertIn("one search", short)
+        self.assertIn("inferred", short, "the evidence rule is in the short text too")
         self.assertNotIn("M:", short, "the size scale is only in full mode")
         full = run("hook.py", stdin=stdin, extra={"CREW_HOOK": "full"}).stdout
         self.assertIn("M:", json.loads(full)["hookSpecificOutput"]["additionalContext"])
