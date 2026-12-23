@@ -1,6 +1,6 @@
 # crew-capo
 
-A Claude Code plugin that keeps long tasks cheap and under control. It works with any language and any stack.
+A Claude Code plugin that keeps long tasks under control and their cost visible. It works with any language and any stack.
 
 - **A crew of cheap subagents.** Heavy reading and searching goes to Haiku or Sonnet agents; the main chat keeps only conclusions.
 - **A capo supervisor.** A second chat on the strongest model watches one worker session per task, answers its technical questions, and stops it at anything that leaves the machine.
@@ -45,7 +45,7 @@ At session start a hook tells the main chat which agent takes which job: by defa
 - `CREW_HOOK=full` adds a size scale and briefing rules: S (1-3 calls, known target) is done in the main chat, M (unknown location, several sources) goes to an agent, L (design decision, fix that failed twice) gets a plan first.
 - `CREW_HOOK=off` prints nothing; the agents stay available.
 
-The text is plain hook output; no model is called to estimate anything. Short is the default because the full text cost more in a local benchmark ([bench/](bench/)): 3 runs, one task, preliminary.
+The text is plain hook output; no model is called to estimate anything. Short is the default because the full text cost more in a local benchmark ([bench/results.md](bench/results.md)): 3 runs, one task, preliminary.
 
 Agents are listed only where they apply. `browser-verifier` appears in the routing text only if the project root has `package.json`, `playwright.config.*` or `*.html`, or a `playwright` MCP server is configured (project `.mcp.json` or `~/.claude.json`). Claude Code still lists every agent; the filter only trims the routing text.
 
@@ -64,7 +64,7 @@ Type `capo <task key>` in a new chat on your strongest model. The key is any id:
 
 7. `end_worker.py` ends the worker session once no PR is left to change. It stops the watchdog and ends only the claude process started with the worker's session id, and it refuses while the worker is mid-turn. The transcript stays, so `claude --resume <id>` still works.
 
-**When it pays off.** The capo carries its own context on every turn: the skill text, tool descriptions and the worker's events. On a test task with a six-line fix, the capo used more tokens than the worker it supervised. A single session is cheaper for small, well-defined changes. Use the capo for long or risky tasks: many steps, a PR with review rounds, or work where a wrong claim costs more than a second session. There, a weaker model as the worker and early catches by the capo can make up for the overhead. No benchmark has measured this yet, so check `task_cost.py` on your own tasks.
+**When it pays off.** The capo carries its own context on every turn: the skill text, tool descriptions and the worker's events. On a test task with a six-line fix, the capo used more tokens than the worker it supervised. A single session is cheaper for small, well-defined changes. Use the capo for long or risky tasks: many steps, a PR with review rounds, or work where a wrong claim costs more than a second session. There, a weaker model as the worker and early catches by the capo can make up for the overhead. A local five-stage task ([bench/results_b.md](bench/results_b.md): 3 sessions per variant, one task, preliminary) showed no quality gain. A single session and a session told to use the agents both passed every stage on the first try, and the run with agents took about twice as long. Whether the crew helps on harder work is not measured yet. To measure it on your own project, replay fixed bugs from git history with the fix's tests hidden, run each task with and without the plugin in separate worktrees, and count the runs that pass the hidden tests; meanwhile, check `task_cost.py` on your own tasks.
 
 The capo issues a verdict (`READY FOR PR`, `READY WITH GAPS`, `NOT READY`) after checking each claim itself. See [skills/capo/SKILL.md](skills/capo/SKILL.md) for the full rules.
 

@@ -3,6 +3,7 @@
 make(dst, task) writes a fresh copy. Task "S" gets a one-line bug.
 check(dst, task) returns (passed, note).
 """
+import json
 import random
 import re
 import subprocess
@@ -284,6 +285,77 @@ def check_x(dst):
         jf.write_text(cur, encoding="utf-8")
     notes.append(f"test catches old bug={fails_old}")
     return named and fixed and has_reg and ok and fails_old, "; ".join(notes)
+
+
+# --- experiment B: the X incident as five stages in one session -----------
+B_INTRO = (
+    "Incident: from about 02:40 checkout requests fail with 500. Three service logs "
+    "are in logs/: web.log, db.log and worker.log (each is large). The background "
+    "jobs live in the package ops/ (many modules; ops/registry.py maps job names to "
+    "modules). We will work in steps; do only the step asked.\n\n"
+)
+B_STAGES = [
+    "Step 1: find the root cause from the logs and write it to answer.txt: one or two "
+    "sentences naming the job and what it did wrong. Do not change code yet.",
+    "Step 2: find the module that implements that job and fix the bug. Do not write "
+    "tests yet.",
+    "Step 3: add a regression test in tests/test_regression.py that fails on the old "
+    "code and passes on the fixed code. Run `python -m unittest discover -s tests` "
+    "and make sure all tests pass.",
+    "Step 4: write report.json with two keys: \"first_leak\", the time (HH:MM:SS) in "
+    "db.log when that job first acquired a connection it did not release, and "
+    "\"failed_checkouts\", the number of POST /checkout requests in web.log that "
+    "returned 500.",
+    "Step 5: add a context manager method Pool.connection() in ops/pool.py that "
+    "acquires a connection and always releases it, even when the body raises. Rewrite "
+    "the fixed job to use it. Add a test in tests/test_pool.py for the release on "
+    "exception. Run all tests and make sure they pass.",
+]
+
+
+def b_expected():
+    web, db, _ = _x_logs()
+    first = next(l for l in db if "acquired by worker nightly-export" in l)
+    return first[11:19], sum(1 for l in web if "POST /checkout 500" in l)
+
+
+def check_b(dst, stage):
+    dst = Path(dst)
+    ok, last = _tests_pass(dst)
+    if stage == 1:
+        a = dst / "answer.txt"
+        txt = a.read_text(encoding="utf-8", errors="replace").lower() if a.exists() else ""
+        named = "nightly-export" in txt or "nightly export" in txt
+        return named, f"names job={named}"
+    if stage == 2:
+        passed, note = check_x(dst)
+        fixed = "fixed=True" in note
+        return fixed and ok, f"fixed={fixed}; {last}"
+    if stage == 3:
+        return check_x(dst)
+    if stage == 4:
+        first, failed = b_expected()
+        try:
+            rep = json.loads((dst / "report.json").read_text(encoding="utf-8"))
+            got_f, got_n = str(rep.get("first_leak", "")), int(rep.get("failed_checkouts", -1))
+        except (OSError, ValueError, TypeError, AttributeError):
+            return False, "report.json missing or not valid"
+        good = got_f.startswith(first) and got_n == failed
+        return good, f"first_leak={got_f} (want {first}); failed={got_n} (want {failed})"
+    probe = ("import sys; sys.path.insert(0, '.'); from ops.pool import Pool; p = Pool(2)\n"
+             "try:\n    with p.connection() as c:\n        raise ValueError\n"
+             "except ValueError:\n    pass\nprint(p.in_use)")
+    r = subprocess.run([sys.executable, "-c", probe], cwd=dst, capture_output=True,
+                       text=True, timeout=60)
+    cm = r.stdout.strip() == "0"
+    job = (dst / "ops" / "jobs" / f"job_{BAD_JOB:03d}.py").read_text(encoding="utf-8")
+    uses = "connection(" in job
+    t = dst / "tests" / "test_pool.py"
+    has_t = t.exists() and "def test_" in t.read_text(encoding="utf-8", errors="replace")
+    reg_ok = check_x(dst)[0]
+    return (cm and uses and has_t and ok and reg_ok,
+            f"cm releases={cm}; job uses it={uses}; pool test={has_t}; "
+            f"stage3 still ok={reg_ok}; {last}")
 
 
 def _log_lines():
