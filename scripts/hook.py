@@ -77,7 +77,13 @@ def merged(project_dir):
     return [e for k, e in entries.items() if k not in disabled and applies(e, project_dir)]
 
 
-def render(entries):
+SHORT_RULE = "- Do it yourself when the path is known or one Grep answers it. Delegate only work an agent above exists for, and only when it would otherwise fill this chat."
+
+
+def render(entries, mode="full"):
+    if mode == "short":  # default in main(): roles and one rule; the full text cost more in bench/ (preliminary)
+        return "\n".join(["Crew subagents (crew-capo), optional:"]
+                         + [f"- {e['use_for']} -> {e['agent']}." for e in entries] + [SHORT_RULE])
     lines = [HEADER]
     for e in entries:
         model = f" ({e['model']})" if e.get("model") else ""
@@ -95,7 +101,10 @@ def main():
     except Exception:
         data = {}
     project = data.get("cwd") or os.getcwd()
-    text = render(merged(project))
+    mode = os.environ.get("CREW_HOOK", "short")  # full: size scale and briefing rules; off: print nothing
+    if mode == "off":
+        return
+    text = render(merged(project), mode)
     if data.get("session_id"):  # lets the capo skill find its own transcript (cost, preflight) without guessing
         text += f"\n(crew-capo: this session id = {data['session_id']}" + (f", transcript = {data['transcript_path']}" if data.get("transcript_path") else "") + ")"
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))

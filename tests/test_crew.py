@@ -19,10 +19,11 @@ import report  # noqa: E402
 import end_worker  # noqa: E402
 
 
-def run(script, *args, cwd=None, stdin=None, home=None):
-    env = None
+def run(script, *args, cwd=None, stdin=None, home=None, extra=None):
+    env = {k: v for k, v in os.environ.items() if k != "CREW_HOOK"}
     if home:
-        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
+        env.update(HOME=str(home), USERPROFILE=str(home))
+    env.update(extra or {})
     return subprocess.run([sys.executable, "-I", str(SCRIPTS / script), *args], capture_output=True, text=True, cwd=cwd, input=stdin, env=env)
 
 
@@ -108,6 +109,17 @@ class RegistryTest(unittest.TestCase):
         out = json.loads(r.stdout)["hookSpecificOutput"]
         self.assertEqual(out["hookEventName"], "SessionStart")
         self.assertIn("crew-capo:code-scout", out["additionalContext"])
+
+    def test_hook_mode_short_by_default_full_and_off_on_request(self):
+        stdin = json.dumps({"cwd": str(ROOT)})
+        short = json.loads(run("hook.py", stdin=stdin).stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("crew-capo:code-scout", short)
+        self.assertIn("one Grep", short)
+        self.assertNotIn("M:", short, "the size scale is only in full mode")
+        full = run("hook.py", stdin=stdin, extra={"CREW_HOOK": "full"}).stdout
+        self.assertIn("M:", json.loads(full)["hookSpecificOutput"]["additionalContext"])
+        off = run("hook.py", stdin=stdin, extra={"CREW_HOOK": "off"})
+        self.assertEqual((off.returncode, off.stdout.strip()), (0, ""))
 
 
 class AddAgentTest(unittest.TestCase):

@@ -40,7 +40,12 @@ Restart the session after adding the server. Without Playwright MCP the other th
 | `crew-capo:test-writer` | Sonnet | Writes behaviour tests, proves each one fails without the fix, edits test files only |
 | `crew-capo:code-reviewer` | Sonnet | Reviews the diff before commit or push: bugs, edge cases, unmet criteria, weak tests. Read-only |
 
-At session start a hook tells the main chat which agent takes which job, with a short size scale: S (1-3 calls, known target) is done in the main chat, M (unknown location, several sources) goes to an agent, L (design decision, fix that failed twice) gets a plan first. The scale is plain text in the hook output; no model is called to estimate anything.
+At session start a hook tells the main chat which agent takes which job: by default one line per agent and one rule (do it yourself when the path is known or one Grep answers it). Set the environment variable `CREW_HOOK` to change this:
+
+- `CREW_HOOK=full` adds a size scale and briefing rules: S (1-3 calls, known target) is done in the main chat, M (unknown location, several sources) goes to an agent, L (design decision, fix that failed twice) gets a plan first.
+- `CREW_HOOK=off` prints nothing; the agents stay available.
+
+The text is plain hook output; no model is called to estimate anything. Short is the default because the full text cost more in a local benchmark ([bench/](bench/)): 3 runs, one task, preliminary.
 
 Agents are listed only where they apply. `browser-verifier` appears in the routing text only if the project root has `package.json`, `playwright.config.*` or `*.html`, or a `playwright` MCP server is configured (project `.mcp.json` or `~/.claude.json`). Claude Code still lists every agent; the filter only trims the routing text.
 
@@ -124,7 +129,7 @@ Routing comes from three files, merged in order (later wins by agent name): the 
 
 ## What the plugin runs and sends
 
-- A `SessionStart` hook runs `scripts/hook.py`, which reads the registry files and prints the routing table. It makes no network calls.
+- A `SessionStart` hook runs `scripts/hook.py`, which reads the registry files and prints the routing text (short by default, see `CREW_HOOK`). It makes no network calls.
 - A `PreToolUse` hook runs `scripts/guard.py` on shell and MCP tool calls (see [Stop list](#stop-list)). It reads only crew files and makes no network calls.
 - The scripts read Claude Code transcripts under `~/.claude/projects/` and write launch commands and reports under `~/.claude/crew/`. Nothing is uploaded.
 - `watchdog.py` runs as a detached local process and starts the OS notifier (`powershell`, `osascript` or `notify-send`) with the alert text. No network.
