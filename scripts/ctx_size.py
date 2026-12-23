@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usage: ctx_size.py <transcript.jsonl>
 Prints the context size of the last main-thread call (input + cache_read + cache_write tokens)
-and the number of compactions so far. Used by the capo for the one-time checkpoint compact."""
+and the number of compactions so far. Used by the capo to time the task-file checkpoint before auto-compact."""
 import json
 import sys
 try:

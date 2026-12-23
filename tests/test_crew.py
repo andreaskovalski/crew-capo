@@ -271,6 +271,13 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(sum("CONTEXT" in e for e in self.events([idle("a", ctx=120000)])), 0)
         self.assertEqual(sum("CONTEXT" in e for e in self.events([idle("a", ctx=120000)], "--ctx-alert", "100000")), 1)
 
+    def test_context_alert_never_routes_compact_through_user(self):
+        ev = [e for e in self.events([idle("a", ctx=120000)], "--ctx-alert", "100000") if "CONTEXT" in e]
+        self.assertTrue(ev and "ask the user" not in ev[0] and "checkpoint" in ev[0])
+        skill = (ROOT / "skills" / "capo" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Never ask the user to run `/compact`", skill)
+        self.assertNotIn("type `/compact`", skill)
+
     def test_idle_reports_last_words(self):
         self.assertTrue(any("IDLE" in e and "all green" in e for e in self.events([idle("all green")])))
 

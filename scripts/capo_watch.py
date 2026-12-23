@@ -141,7 +141,7 @@ while True:
         ctx = u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
         if ctx >= CTX_ALERT:
             ctx_alerted = True
-            out.append(f"CONTEXT ~{ctx // 1000}k (auto-compact is near): checkpoint the task file, then ask the user for /compact")
+            out.append(f"CONTEXT ~{ctx // 1000}k (auto-compact is near): tell the worker to checkpoint the task file and keep working (no /compact request)")
     if t == "user":
         has_result = any(isinstance(b, dict) and b.get("type") == "tool_result" for b in (m.get("content") if isinstance(m.get("content"), list) else []))
         if not has_result and not d.get("isMeta"):
