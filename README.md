@@ -57,7 +57,7 @@ Type `capo <task key>` in a new chat on your strongest model. The key is any id:
 
 1. `preflight.py` checks the supervisor's model and the plugin scripts.
 2. `launch_worker.py` prints a command that starts the worker with a known session id, so its transcript is known up front. By default the capo opens that terminal for you (`--open`); if no terminal program is found it shows two lines to paste.
-3. `capo_watch.py` follows the worker's transcript and reports only what needs a decision: the worker went idle, asked you a question, tried to commit or push, called an MCP tool that writes to an outside system, hit an error streak, got near the context limit, or silently switched to the expensive model.
+3. `capo_watch.py` follows the worker's transcript and reports only what needs a decision: the worker went idle, asked you a question, tried to commit or push, called an MCP tool that writes to an outside system, hit an error streak, got near the context limit, silently switched to the expensive model, or said "done" after editing code without running tests since (UNPROVEN DONE; the done-claim match is a keyword heuristic). It also warns when the transcript stops having the fields it reads; after a Claude Code update run `capo_watch.py <transcript> --check-format` on a recent transcript to confirm the watcher still understands it. `--summary` prints done claims, unproven claims, edits and test runs for a finished session.
 4. `pr_watch.py` waits for the PR to merge at zero cost in turns.
 5. `report.py` validates worker reports: every fact needs an existing evidence file, and the report carries sha256 receipts.
 6. `task_cost.py` sums the tokens of the task from transcripts when it is done (`--prices FILE` adds dollars at your own rates).

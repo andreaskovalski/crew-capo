@@ -181,6 +181,51 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("IDLE", r.stdout)
 
+    def test_done_after_code_edit_without_test_flagged_once(self):
+        ev = self.events([tool("Edit", file_path="app.py"), idle("All done."), idle("Fixed, ready.")])
+        unproven = [e for e in ev if "UNPROVEN DONE" in e]
+        self.assertEqual(len(unproven), 1, ev)
+        self.assertIn("1 edit(s)", unproven[0])
+
+    def test_done_after_test_run_or_doc_edit_not_flagged(self):
+        after_test = [tool("Edit", file_path="app.py"), tool("Bash", command="python -m pytest -q"), idle("All done.")]
+        doc_only = [tool("Write", file_path="README.md"), idle("All done.")]
+        not_a_claim = [tool("Edit", file_path="app.py"), idle("Which option do you prefer?")]
+        for rows in (after_test, doc_only, not_a_claim):
+            self.assertFalse([e for e in self.events(rows) if "UNPROVEN" in e], rows)
+
+    def test_new_edit_after_flag_rearms(self):
+        ev = self.events([tool("Edit", file_path="a.py"), idle("done 1"), tool("Edit", file_path="b.py"), idle("done 2")])
+        self.assertEqual(len([e for e in ev if "UNPROVEN DONE" in e]), 2, ev)
+
+    def test_summary_counts(self):
+        rows = [tool("Edit", file_path="a.py"), idle("done 1"), tool("Bash", command="npm test"), idle("done 2")]
+        ev = self.events(rows, "--summary")
+        self.assertIn("SUMMARY: done claims 2, unproven 1, edits 1, test runs 1", ev[-1])
+
+    def fmt(self, rows):
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as f:
+            f.write("\n".join(json.dumps(r) for r in rows) + "\n")
+        r = run("capo_watch.py", f.name, "--check-format")
+        Path(f.name).unlink()
+        return r
+
+    def test_check_format_ok_and_drift(self):
+        good = [idle(f"step {i}") for i in range(25)]
+        r = self.fmt(good)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("format OK", r.stdout)
+        bad = [{"type": "assistant", "message": "flat string"} for _ in range(25)]
+        r = self.fmt(bad)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("FORMAT DRIFT", r.stdout)
+        self.assertEqual(self.fmt([]).returncode, 1)
+
+    def test_format_event_during_watch(self):
+        rows = [{"type": "user", "timestamp": "2026-01-01T10:00:00Z", "message": "flat"} for _ in range(25)]
+        ev = self.events(rows)
+        self.assertEqual(len([e for e in ev if "FORMAT" in e]), 1, ev)
+
     def test_commit_push_and_gh_write_reported_reads_not(self):
         ev = self.events([tool("Bash", command="git commit -m x"), tool("Bash", command="gh api repos/o/r/pulls -X POST"),
                           tool("Bash", command="gh api repos/o/r/pulls/1/comments"), tool("Bash", command="git status")])
