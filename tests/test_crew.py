@@ -521,6 +521,13 @@ class GuardTest(unittest.TestCase):
         skill = (ROOT / "skills" / "capo" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("## Delegation plan", skill)
         self.assertIn("a running worker does not re-read the task file", skill)
+        self.assertIn("make `code-scout` required for those traces", skill)
+
+    def test_design_review_covers_shared_state_and_clean_start(self):
+        skill = (ROOT / "skills" / "capo" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("shared by two runs that can overlap", skill)
+        self.assertIn("each new run start on clean state", skill)
+        self.assertIn("A refused tool call refuses that call only", skill)
 
 
 class WatchdogTest(unittest.TestCase):
