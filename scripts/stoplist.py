@@ -12,9 +12,13 @@ Tune it in crew.json, merged in this order (lists are added up, "scope" is taken
   }}
 """
 import json
+import os
 import re
 import shlex
+import sys
 from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 WRITE_VERB = re.compile(r"^(create|update|delete|remove|add|edit|send|post|put|patch|merge|transition|assign|comment|publish|upload|write|set|move|close|reopen|approve|submit)", re.I)
@@ -83,7 +87,7 @@ def mcp_write(name, write=(), read=()):
 
 def load_config(project_dir=None):
     cfg = {"scope": "workers", "commands": [], "write_tools": set(), "read_tools": set(), "config_error": False}
-    files = [ROOT / "registry.json", Path.home() / ".claude" / "crew.json"]
+    files = [ROOT / "registry.json", claude_home() / "crew.json"]
     if project_dir:
         files.append(Path(project_dir) / ".claude" / "crew.json")
     project_file = Path(project_dir) / ".claude" / "crew.json" if project_dir else None

@@ -17,6 +17,8 @@ Usage: watchdog.py KEY [WORKER.jsonl] [--capo CAPO.jsonl] [--wait-min 10] [--sta
 import json, os, shutil, subprocess, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home  # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -176,7 +178,7 @@ def main(argv):
     if not args:
         sys.exit(__doc__)
     key = args[0]
-    crew = Path.home() / ".claude" / "crew" / key
+    crew = claude_home() / "crew" / key
     crew.mkdir(parents=True, exist_ok=True)
     board, stop = crew / "board.md", crew / "watchdog.stop"
     interval = float(flag(argv, "--interval", "30"))

@@ -4,6 +4,8 @@ A WORK session = the task key is in its first user message (the worker launch pr
 ("capo ...") nor a read-only side question. --all also lists sessions that merely mention the key.
 --self ID (or env CAPO_SELF) = session id of the caller, excluded. Output (newest first): path<TAB>age<TAB>hits<TAB>kind<TAB>first prompt."""
 import glob, json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home  # noqa: E402
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # transcripts are UTF-8; never die on the console code page
 except AttributeError:
@@ -21,7 +23,7 @@ max_age = float(args[1]) * 3600 if len(args) > 1 else 48 * 3600
 show_all = "--all" in argv
 now = time.time()
 rows = []
-for p in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
+for p in glob.glob(str(claude_home() / "projects" / "*" / "*.jsonl")):
     st = os.stat(p)
     if now - st.st_mtime > max_age or (self_id and self_id in p):
         continue

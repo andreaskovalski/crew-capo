@@ -20,7 +20,7 @@ import end_worker  # noqa: E402
 
 
 def run(script, *args, cwd=None, stdin=None, home=None, extra=None):
-    env = {k: v for k, v in os.environ.items() if k != "CREW_HOOK"}
+    env = {k: v for k, v in os.environ.items() if k not in ("CREW_HOOK", "CLAUDE_CONFIG_DIR")}
     if home:
         env.update(HOME=str(home), USERPROFILE=str(home))
     env.update(extra or {})
@@ -121,6 +121,21 @@ class RegistryTest(unittest.TestCase):
         self.assertIn("M:", json.loads(full)["hookSpecificOutput"]["additionalContext"])
         off = run("hook.py", stdin=stdin, extra={"CREW_HOOK": "off"})
         self.assertEqual((off.returncode, off.stdout.strip()), (0, ""))
+
+
+class ConfigDirTest(unittest.TestCase):
+    def test_find_session_reads_claude_config_dir(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "cfg"
+            proj = cfg / "projects" / "-tmp-x"
+            proj.mkdir(parents=True)
+            line = {"type": "user", "message": {"role": "user", "content": "Work on TASK-7 now"}}
+            (proj / "abc.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+            r = run("find_session.py", "TASK-7", "1", home=Path(d) / "home", extra={"CLAUDE_CONFIG_DIR": str(cfg)})
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("abc.jsonl", r.stdout)
+            r2 = run("find_session.py", "TASK-7", "1", home=Path(d) / "home")
+            self.assertEqual(r2.returncode, 1, "without CLAUDE_CONFIG_DIR it looks in ~/.claude only")
 
 
 class AddAgentTest(unittest.TestCase):

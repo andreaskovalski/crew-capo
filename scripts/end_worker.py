@@ -10,12 +10,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from watchdog import Worker  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home  # noqa: E402
 
 NAMES = ("claude", "node")  # the CLI runs as a native binary or under node
 
 
 def find_transcript(sid):
-    root = Path.home() / ".claude" / "projects"
+    root = claude_home() / "projects"
     return next(root.glob(f"*/{sid}.jsonl"), None) if root.exists() else None
 
 
@@ -63,7 +65,7 @@ def main(argv):
         print(__doc__)
         return 2
     key, force, dry = args[0], "--force" in argv, "--dry" in argv
-    crew = Path.home() / ".claude" / "crew" / key
+    crew = claude_home() / "crew" / key
     sid_file = crew / "sid"
     if not sid_file.exists():
         print(f"no worker recorded for {key} (no {sid_file})")

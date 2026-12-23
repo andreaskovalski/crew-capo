@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stoplist import command_hit, load_config, mcp_write  # noqa: E402
+from paths import claude_home  # noqa: E402
 
 SHELLS = ("Bash", "PowerShell")
 
@@ -20,7 +21,7 @@ SHELLS = ("Bash", "PowerShell")
 def is_worker(sid):
     if not sid:
         return False
-    for f in (Path.home() / ".claude" / "crew").glob("*/sid"):
+    for f in (claude_home() / "crew").glob("*/sid"):
         try:
             if f.read_text(encoding="utf-8").strip() == sid:
                 return True

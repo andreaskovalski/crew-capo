@@ -16,6 +16,8 @@ try:
 except AttributeError:
     pass
 from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home  # noqa: E402
 
 HOME = Path.home()
 HERE = Path(__file__).resolve().parent
@@ -58,7 +60,7 @@ EXPECT = "sonnet" if EXPECT == "opusplan" else EXPECT
 
 # 1. settings: default model (information only; it decides what new sessions start on)
 try:
-    s = json.loads((HOME / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    s = json.loads((claude_home() / "settings.json").read_text(encoding="utf-8"))
     say("OK", f"default model in settings = {s.get('model')!r} (new chats start on it; workers are pinned by launch_worker.py)")
     if "model" in (s.get("permissions") or {}):
         say("WARN", "a 'model' key sits inside 'permissions' -> ignored by Claude Code, remove it")
@@ -88,7 +90,7 @@ except Exception as e:
 # 4. supervisor's own model (from its transcript)
 sid = arg("--self") or os.environ.get("CAPO_SELF")
 if sid:
-    hits = glob.glob(str(HOME / ".claude" / "projects" / "*" / f"{sid}*.jsonl"))
+    hits = glob.glob(str(claude_home() / "projects" / "*" / f"{sid}*.jsonl"))
     if hits:
         mc = models_in(hits[0])
         ok = not CAPO or (bool(mc) and all(CAPO in m.lower() for m in mc))

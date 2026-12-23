@@ -11,6 +11,9 @@ import json
 import re
 import sys
 from pathlib import Path
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -45,7 +48,7 @@ def main(argv):
         sys.exit("--model: one alias or model id (haiku, sonnet, opus, inherit, a full id...)")
     if scope not in {"project", "user"}:
         sys.exit("--scope must be project or user")
-    home = (base if scope == "project" else Path.home()) / ".claude"
+    home = base / ".claude" if scope == "project" else claude_home()
     target = home / "agents" / f"{name}.md"
     if target.exists():
         sys.exit(f"{target} already exists; edit it by hand")

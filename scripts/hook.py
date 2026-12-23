@@ -15,6 +15,8 @@ import json
 import os
 import sys
 from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home, claude_json  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,7 +44,7 @@ def as_list(v):
 def mcp_servers(project_dir):
     """Names of MCP servers this project can see: <project>/.mcp.json and ~/.claude.json (global and per-project)."""
     names = set((load(Path(project_dir) / ".mcp.json").get("mcpServers") or {}).keys())
-    user = load(Path.home() / ".claude.json")
+    user = load(claude_json())
     names |= set((user.get("mcpServers") or {}).keys())
     here = os.path.normcase(os.path.abspath(project_dir))
     for path, proj in (user.get("projects") or {}).items():
@@ -69,7 +71,7 @@ def applies(entry, project_dir):
 def merged(project_dir):
     """Registry entries after merge (keyed by agent name, insertion order kept), minus disabled ones and ones whose "when" fails."""
     entries, disabled = {}, set()
-    for p in (ROOT / "registry.json", Path.home() / ".claude" / "crew.json", Path(project_dir) / ".claude" / "crew.json"):
+    for p in (ROOT / "registry.json", claude_home() / "crew.json", Path(project_dir) / ".claude" / "crew.json"):
         data = load(p)
         disabled |= set(data.get("disable") or [])
         for e in data.get("agents") or []:

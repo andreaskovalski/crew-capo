@@ -18,11 +18,14 @@ Evidence tokens: file paths (hashed), `file:LINE` (file hashed), anything else (
 by a saved output path in the same cell, otherwise the row is rejected.
 """
 import hashlib
+import os
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home  # noqa: E402
 
 VERIFIED = {"browser", "unit test", "code only"}
 STATUSES = {"DONE", "AWAITING_USER_INPUT", "BLOCKED"}
@@ -31,7 +34,7 @@ FILE_RE = re.compile(
     r"(?:[A-Za-z]:[\\/][^\s|]+|\\\\[^\s|]+|[\w./~-]+\.[A-Za-z0-9]{1,5})"
     r")(?P<line>:\d+(?:-\d+)?)?(?!\w)"
 )
-BASE = Path.home() / ".claude" / "crew"
+BASE = claude_home() / "crew"
 
 
 def section(text, name):

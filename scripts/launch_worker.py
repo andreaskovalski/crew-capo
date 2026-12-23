@@ -23,6 +23,8 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import claude_home  # noqa: E402
 
 REPORT = Path(__file__).with_name("report.py")
 
@@ -42,7 +44,7 @@ PROMPT = (
 
 def project_dir(cwd: Path) -> Path:
     """Claude Code keeps transcripts in ~/.claude/projects/<cwd with every non-alphanumeric char replaced by '-'>."""
-    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
+    return claude_home() / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
 
 
 def opt(args, name, default=None):
@@ -120,7 +122,7 @@ def main(argv):
         sys.exit(__doc__)
     sid = str(uuid.uuid4())
     cmd, resume = build(args[0], model, brief, prompt_file, cwd, sid)
-    out = Path.home() / ".claude" / "crew" / args[0].strip()
+    out = claude_home() / "crew" / args[0].strip()
     out.mkdir(parents=True, exist_ok=True)
     # pushd works in cmd (also across drives), PowerShell and sh, so the block pastes anywhere.
     go = f'pushd "{cwd}"' if os.name == "nt" else f"pushd {shlex.quote(str(cwd))}"
