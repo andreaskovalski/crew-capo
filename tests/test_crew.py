@@ -528,6 +528,9 @@ class GuardTest(unittest.TestCase):
         self.assertIn("shared by two runs that can overlap", skill)
         self.assertIn("each new run start on clean state", skill)
         self.assertIn("A refused tool call refuses that call only", skill)
+        self.assertIn("late event for a context that is no longer current", skill)
+        self.assertIn("A -> B -> A", skill)
+        self.assertIn("look for the answer in the task's ticket", skill)
 
 
 class WatchdogTest(unittest.TestCase):
