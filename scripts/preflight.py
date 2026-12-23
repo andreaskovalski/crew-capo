@@ -110,7 +110,7 @@ if wt:
         if not total:
             say("WARN", "worker: no calls yet, re-run after its first answer")
         else:
-            say("FAIL" if bad == total and total >= 3 else "OK", f"worker models: {mc} (expected: '{EXPECT or "not given"}'; none matching = reopened without its model flag)")
+            say("FAIL" if bad == total and total >= 3 else "OK", f"worker models: {mc} (expected: '{EXPECT or 'not given'}'; none matching = reopened without its model flag)")
     else:
         say("WARN", f"worker transcript {wt} not found yet")
 
