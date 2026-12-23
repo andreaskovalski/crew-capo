@@ -82,9 +82,13 @@ def merged(project_dir):
 
 EVIDENCE_RULE = ("Call a claim verified only when the check proves that exact claim: code on a branch is not shipped, "
                  "reading code is not a runtime result. Otherwise mark it inferred.")
-FOOTER = FOOTER.replace("{evidence}", EVIDENCE_RULE)
+REVIEW_RULE = ("Not optional: before you report a code change as done, run crew-capo:code-reviewer once on the diff "
+               "(repo path, diff base, the task's acceptance criteria, test command; never your summary or reasoning), "
+               "check each finding against the code, fix the confirmed ones. Skip only for a change of a few lines.")
+FOOTER = FOOTER.replace("{evidence}", EVIDENCE_RULE) + "\n- " + REVIEW_RULE
 SHORT_RULE = ("- Do it yourself when the path is known or one search answers it (Grep; where the build has no Grep tool, one grep -rn or rg). "
-              "Delegate only work an agent above exists for, and only when it would otherwise fill this chat.\n- " + EVIDENCE_RULE)
+              "Delegate only work an agent above exists for, and only when it would otherwise fill this chat.\n- " + EVIDENCE_RULE
+              + "\n- " + REVIEW_RULE)
 
 
 def render(entries, mode="full"):

@@ -116,6 +116,7 @@ class RegistryTest(unittest.TestCase):
         self.assertIn("crew-capo:code-scout", short)
         self.assertIn("one search", short)
         self.assertIn("inferred", short, "the evidence rule is in the short text too")
+        self.assertIn("Not optional: before you report a code change as done, run crew-capo:code-reviewer", short)
         self.assertNotIn("M:", short, "the size scale is only in full mode")
         full = run("hook.py", stdin=stdin, extra={"CREW_HOOK": "full"}).stdout
         self.assertIn("M:", json.loads(full)["hookSpecificOutput"]["additionalContext"])
