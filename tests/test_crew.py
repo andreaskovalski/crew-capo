@@ -520,6 +520,7 @@ class GuardTest(unittest.TestCase):
         self.assertIn("PLAN CHANGE:", r.stdout)
         skill = (ROOT / "skills" / "capo" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("## Delegation plan", skill)
+        self.assertIn("a running worker does not re-read the task file", skill)
 
 
 class WatchdogTest(unittest.TestCase):
