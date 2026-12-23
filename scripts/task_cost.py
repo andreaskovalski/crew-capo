@@ -41,8 +41,9 @@ def dollars(model, row):
 tot = collections.defaultdict(lambda: [0, 0, 0, 0, 0])  # in, cache_read, cache_write, out, calls
 compacts = 0
 big = []
+by_agent = collections.defaultdict(lambda: [0, 0])  # subagent type -> work tokens, calls
 
-def scan(p, is_sub):
+def scan(p, is_sub, agent=None):
     global compacts
     seen = {}  # a streamed reply is logged in several rows with the same message id: count once, keep the last (final usage)
     for line in open(p, encoding="utf-8", errors="replace"):
@@ -66,13 +67,24 @@ def scan(p, is_sub):
         for i in range(4):
             t[i] += row[i]
         t[4] += 1
+        if agent:
+            by_agent[agent][0] += row[0] + row[2] + row[3]
+            by_agent[agent][1] += 1
         if not is_sub:
             big.append((row[0] + row[1] + row[2], model, p[-14:], (d.get("timestamp") or "")[11:19]))
+
+def agent_type(sp):
+    """Claude Code writes <agent>.meta.json beside a subagent transcript, with agentType; older versions do not."""
+    try:
+        with open(sp[:-6] + ".meta.json", encoding="utf-8") as f:
+            return json.load(f).get("agentType") or "unknown"
+    except Exception:
+        return "unknown"
 
 for p in paths:
     scan(p, False)
     for sp in glob.glob(p[:-6] + "/subagents/*.jsonl"):
-        scan(sp, True)
+        scan(sp, True, agent_type(sp))
 
 work = lambda t: t[0] + t[2] + t[3]
 print(f"task {key}: {len(paths)} transcript(s)")
@@ -94,6 +106,8 @@ sub_w = sum(work(t) for (m, w), t in tot.items() if w == "sub")
 all_w = main_w + sub_w
 print(f"TOTAL work tokens={all_w} (main {main_w}, subagents {sub_w} = {100 * sub_w / all_w if all_w else 0:.0f}%), "
       f"cache_read={sum(t[1] for t in tot.values())}, compactions={compacts}")
+for a, (w, c) in sorted(by_agent.items(), key=lambda x: -x[1][0]):
+    print(f"   subagent {a[:24]:24} calls={c:4} work tokens={w}")
 if PRICE:
     print(f"priced with --prices: ${money:.2f}" + (f"; no price for: {sorted(unpriced)} (not in the total)" if unpriced else ""))
 print("heaviest main-thread calls (context tokens):")

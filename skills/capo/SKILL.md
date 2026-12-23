@@ -19,6 +19,15 @@ The supervisor's model is the user's choice; never block on it and never name a 
 
 ## 1. Attach
 1. Read the task file `.crew/tasks/<KEY>.md` if it exists (state, branch, PR). If it does not, that is normal for a new task.
+1a. Delegation plan. Agents that are available are not agents that must run. Before a new worker starts, if the task file has no `## Delegation plan`, assess the task (size S/M/L from the session-start scale, unknowns, risk) and append one; create the file if needed. Name only agents from the session-start list, never invent roles:
+   ```
+   ## Delegation plan
+   size: M
+   required: test-writer (new parser behaviour must be pinned)
+   optional: browser-verifier (only if the fix touches the checkout page)
+   skip: the rest
+   ```
+   For a size-S task write `size: S, no agents`. Each required or optional agent has a one-line reason or trigger. The worker follows it and reports a `PLAN CHANGE:` line when it runs an agent outside the plan; accept a reasonable change, and update the plan if the task was misjudged.
 2. `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/find_session.py <KEY> 6 --self <this session id>` lists live worker sessions for the key (active in the last 6 hours).
    Rule: exactly ONE worker session per task.
    - One found: pin it. Say "pinned: <transcript id>, peer <name>" and use only this pair for the monitor and SendMessage.

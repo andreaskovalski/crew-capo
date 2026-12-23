@@ -6,6 +6,7 @@ import os
 import tempfile
 import time
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -63,6 +64,43 @@ class RegistryTest(unittest.TestCase):
             (Path(d) / ".claude").mkdir()
             (Path(d) / ".claude" / "crew.json").write_text("{not json")
             self.assertIn("crew-capo:code-scout", hook.render(hook.merged(d)))
+
+    def test_when_gates_browser_verifier_by_files_and_mcp(self):
+        bv = "crew-capo:browser-verifier"
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, HOME=home, USERPROFILE=home)
+            with unittest.mock.patch.dict(os.environ, env):
+                self.assertNotIn(bv, hook.render(hook.merged(d)), "no web files, no playwright MCP")
+                self.assertIn("crew-capo:code-scout", hook.render(hook.merged(d)), "entries without when stay")
+                (Path(d) / "index.html").write_text("<html>")
+                self.assertIn(bv, hook.render(hook.merged(d)), "a file glob matches")
+                (Path(d) / "index.html").unlink()
+                (Path(d) / ".mcp.json").write_text(json.dumps({"mcpServers": {"playwright": {}}}))
+                self.assertIn(bv, hook.render(hook.merged(d)), "project MCP server")
+                (Path(d) / ".mcp.json").unlink()
+                (Path(home) / ".claude.json").write_text(json.dumps({"projects": {d: {"mcpServers": {"playwright": {}}}}}))
+                self.assertIn(bv, hook.render(hook.merged(d)), "per-project MCP server in ~/.claude.json")
+                (Path(home) / ".claude.json").write_text(json.dumps({"projects": {home: {"mcpServers": {"playwright": {}}}}}))
+                self.assertNotIn(bv, hook.render(hook.merged(d)), "another project's MCP server does not count")
+
+    def test_when_override_without_condition_shows_agent(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".claude").mkdir()
+            (Path(d) / ".claude" / "crew.json").write_text(json.dumps({"agents": [
+                {"agent": "crew-capo:browser-verifier", "use_for": "Always here"},
+                {"agent": "odd", "use_for": "Bad patterns", "when": {"files": ["", "/abs/*"]}}]}))
+            entries = hook.merged(d)
+            text = hook.render(entries)
+            self.assertIn("Always here", text)
+            self.assertNotIn("Bad patterns", text)
+
+    def test_builtin_lines_are_short_and_scale_is_present(self):
+        text = hook.render(hook.merged(ROOT))
+        self.assertNotIn("Brief:", text, "built-in descriptions already say what to give")
+        for size in ("S:", "M:", "L:"):
+            self.assertIn(size, text)
+        user = hook.render([{"agent": "x", "use_for": "y", "brief": "give z"}])
+        self.assertIn("Brief: give z", user)
 
     def test_hook_prints_valid_session_start_json(self):
         r = run("hook.py", stdin=json.dumps({"cwd": str(ROOT)}))
@@ -279,6 +317,22 @@ class UsageTest(unittest.TestCase):
         r = self.run_cost("--prices", str(pf))
         self.assertIn("$10.00", r.stdout)  # 10 input tokens at $1M/M
 
+    def test_subagent_cost_is_split_by_agent_type(self):
+        d = Path(tempfile.mkdtemp())
+        tr = d / "s.jsonl"
+        tr.write_text("{}\n", encoding="utf-8")
+        sub = d / "s" / "subagents"
+        sub.mkdir(parents=True)
+        def row(i, out):
+            return json.dumps({"type": "assistant", "message": {"id": f"m{i}", "model": "m", "usage": {"input_tokens": 0, "output_tokens": out}}})
+        (sub / "agent-a.jsonl").write_text(row(1, 7) + "\n", encoding="utf-8")
+        (sub / "agent-a.meta.json").write_text(json.dumps({"agentType": "test-writer"}), encoding="utf-8")
+        (sub / "agent-b.jsonl").write_text(row(2, 5) + "\n", encoding="utf-8")  # no meta: older Claude Code
+        r = run("task_cost.py", "K-1", "--sessions", str(tr))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stdout, r"subagent test-writer +calls= +1 work tokens=7")
+        self.assertRegex(r.stdout, r"subagent unknown +calls= +1 work tokens=5")
+
 
 class HygieneTest(unittest.TestCase):
     """The published plugin must carry no employer, client or tracker traces."""
@@ -373,6 +427,13 @@ class GuardTest(unittest.TestCase):
         r = run("launch_worker.py", "SID-1", "--cwd", str(d), home=self.home)
         sid = r.stdout.split("session-id: ")[1].split()[0]
         self.assertEqual((self.home / ".claude" / "crew" / "SID-1" / "sid").read_text(encoding="utf-8"), sid)
+
+    def test_worker_prompt_carries_delegation_plan_rule(self):
+        r = run("launch_worker.py", "DP-1", "--cwd", str(tempfile.mkdtemp()), home=self.home)
+        self.assertIn("Delegation plan", r.stdout)
+        self.assertIn("PLAN CHANGE:", r.stdout)
+        skill = (ROOT / "skills" / "capo" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("## Delegation plan", skill)
 
 
 class WatchdogTest(unittest.TestCase):

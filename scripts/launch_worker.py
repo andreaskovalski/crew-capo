@@ -33,6 +33,9 @@ PROMPT = (
     "Report FACTS with evidence (commands and their saved output, screenshot or log paths); give conclusions only as options if unsure. "
     "Write a report with {python} {report} add {key} <draft.md> at checkpoints: after reproduction or inventory, after the change, "
     "after verification (draft format: crew-capo skill, section Reports). "
+    "Subagents: if the task file has '## Delegation plan', run its required agents, optional ones only on their trigger, "
+    "none for skip; if you need an agent outside the plan, run it and tell capo one line 'PLAN CHANGE: <agent>, <reason>'. "
+    "Never define new agents. "
     "Shell cost: never start a command with cd; use git -C <repo>, absolute paths, and Read/Grep instead of cat/grep chains."
 )
 

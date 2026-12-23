@@ -40,7 +40,11 @@ Restart the session after adding the server. Without Playwright MCP the other th
 | `crew-capo:test-writer` | Sonnet | Writes behaviour tests, proves each one fails without the fix, edits test files only |
 | `crew-capo:code-reviewer` | Sonnet | Reviews the diff before commit or push: bugs, edge cases, unmet criteria, weak tests. Read-only |
 
-At session start a hook tells the main chat which agent takes which job and how to brief it.
+At session start a hook tells the main chat which agent takes which job, with a short size scale: S (1-3 calls, known target) is done in the main chat, M (unknown location, several sources) goes to an agent, L (design decision, fix that failed twice) gets a plan first. The scale is plain text in the hook output; no model is called to estimate anything.
+
+Agents are listed only where they apply. `browser-verifier` appears in the routing text only if the project root has `package.json`, `playwright.config.*` or `*.html`, or a `playwright` MCP server is configured (project `.mcp.json` or `~/.claude.json`). Claude Code still lists every agent; the filter only trims the routing text.
+
+**Adaptive delegation.** An available agent is not an agent that must run. Before a worker starts, capo appends a `## Delegation plan` to the task file: the size (S/M/L), `required` agents with a reason, `optional` agents with a trigger, and `skip`. A size-S task gets `no agents`. The worker follows the plan. If it needs an agent outside the plan, it runs it and reports one `PLAN CHANGE: <agent>, <reason>` line. `task_cost.py` prints one `subagent <type>` line per agent type with its calls and work tokens, so you can see what delegation cost.
 
 ## The capo
 
@@ -116,7 +120,7 @@ python3 scripts/add_agent.py migration-reviewer \
 
 This creates `.claude/agents/migration-reviewer.md` from [templates/agent-template.md](templates/agent-template.md) and registers it in `.claude/crew.json`. Fill in the rules, restart the session, and the routing table mentions it. Use `--scope user` for every project.
 
-Routing comes from three files, merged in order (later wins by agent name): the plugin's `registry.json`, `~/.claude/crew.json`, `<project>/.claude/crew.json`. Add `"disable": ["crew-capo:test-writer"]` to drop a built-in agent. A working example is in [examples/](examples/).
+Routing comes from three files, merged in order (later wins by agent name): the plugin's `registry.json`, `~/.claude/crew.json`, `<project>/.claude/crew.json`. Add `"disable": ["crew-capo:test-writer"]` to drop a built-in agent. An entry may carry `"when": {"files": ["*.sql"], "mcp": ["postgres"]}`: it is listed only if a glob matches in the project root or such an MCP server is configured (either one is enough). Re-declare a built-in entry without `when` to always list it. `brief` is optional; leave it out when the agent's description already says what to give. A working example is in [examples/](examples/).
 
 ## What the plugin runs and sends
 

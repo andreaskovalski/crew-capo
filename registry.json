@@ -3,32 +3,28 @@
     {
       "agent": "crew-capo:code-scout",
       "model": "haiku",
-      "use_for": "Code search, \"where is X used\", imports, git log/blame/show",
-      "brief": "repo path(s) and one exact question; expects locations as path:line."
+      "use_for": "Code search, \"where is X used\", imports, git log/blame/show"
     },
     {
       "agent": "crew-capo:doc-reader",
       "model": "haiku",
-      "use_for": "Reading long documents, logs, and web pages; comparing options across several sources",
-      "brief": "one exact question plus file paths or URLs; expects a digest with sources and dates."
+      "use_for": "Reading long documents, logs, and web pages; comparing options across several sources"
     },
     {
       "agent": "crew-capo:browser-verifier",
       "model": "sonnet",
       "use_for": "Browser repro or verification, network and console checks",
-      "brief": "URL, login recipe path, exact steps, what to observe, whether data may change, screenshot dir. One scenario per run."
+      "when": {"files": ["package.json", "playwright.config.*", "*.html"], "mcp": ["playwright"]}
     },
     {
       "agent": "crew-capo:test-writer",
       "model": "sonnet",
-      "use_for": "Writing or strengthening automated tests (unit, regression, coverage gaps); edits test files only",
-      "brief": "target, behaviours to pin, run command, where the fix lives (it must prove each test red)."
+      "use_for": "Writing or strengthening automated tests (unit, regression, coverage gaps); edits test files only"
     },
     {
       "agent": "crew-capo:code-reviewer",
       "model": "sonnet",
-      "use_for": "Read-only review of a diff before commit or push: bugs, edge cases, unmet criteria, weak tests",
-      "brief": "repo path, how to get the diff (base ref), acceptance criteria; expects a verdict and path:line findings."
+      "use_for": "Read-only review of a diff before commit or push: bugs, edge cases, unmet criteria, weak tests"
     }
   ]
 }
