@@ -278,6 +278,12 @@ class WatchTest(unittest.TestCase):
         self.assertIn("Never ask the user to run `/compact`", skill)
         self.assertNotIn("type `/compact`", skill)
 
+    def test_capo_skill_bounds_review_loop_and_keeps_worker_busy(self):
+        skill = (ROOT / "skills" / "capo" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Two reviewer runs per task at most", skill)
+        self.assertIn("never re-run the reviewer on the whole change", skill)
+        self.assertIn("the worker never waits on you", skill)
+
     def test_idle_reports_last_words(self):
         self.assertTrue(any("IDLE" in e and "all green" in e for e in self.events([idle("all green")])))
 
