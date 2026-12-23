@@ -1,13 +1,13 @@
 # crew-capo
 
-A Claude Code plugin that keeps long tasks under control and their cost visible. It works with any language and any stack.
+A local Claude Code plugin for structured coding work: focused subagents, task-level token reports, and an optional supervisor workflow. It works with any language and stack. The agents are available to Claude through session instructions; they are not launched automatically.
 
-- **A crew of cheap subagents.** Heavy reading and searching goes to Haiku or Sonnet agents; the main chat keeps only conclusions.
-- **An independent review before "done".** A code change is reported done only after one `code-reviewer` pass over the diff (skipped for changes of a few lines).
-- **A capo supervisor (experimental, frozen).** A second chat on the strongest model watches one worker session per task, answers its technical questions, and stops it at anything that leaves the machine. In our tests it cost about 2–3x a single session. On code-change tasks it showed no quality gain, and its one lead came from a single run ([bench/results_c.md](bench/results_c.md)). It is kept as is and is not developed further.
-- **Human approval gates.** Commits, pushes, PR writes and writes to outside systems always wait for you. The capo never approves them for you.
-- **Usage tracking.** Exact per-task token counts from session transcripts, by model, with the subagent share and compactions. Dollars only if you supply your own price file; none are built in.
-- **Your own agents.** Add an agent with one command; the session-start routing table picks it up.
+- **Focused subagents.** Delegate code search, document reading, browser checks, test writing, or diff review when useful. The main session can stay focused on the task.
+- **Review workflow.** Session instructions ask Claude to run one independent `code-reviewer` pass before reporting a code change done (skipped for a change of a few lines). This is guidance to the model, not an enforced completion gate.
+- **Task usage reports.** Read token counts from local session transcripts by model, including subagent usage and compactions. Dollar estimates are optional and use rates you supply.
+- **Optional capo supervisor (experimental, frozen).** A second Claude Code session monitors a worker, relays questions, and surfaces selected external-action attempts. It adds substantial cost and time. One analysis round scored capo above solo, but the small experiments do not establish a repeatable quality benefit ([bench/results_c.md](bench/results_c.md)). Use the crew without the capo by default.
+- **Confirmation prompts for selected writes.** The worker hook asks before configured commits, pushes, PR writes, and outside-system writes. This is a workflow safeguard, not a security boundary: see [Stop list](#stop-list) for limitations.
+- **Your own agents.** Add an agent with one command; the session-start routing table makes it available.
 
 ## Install
 
@@ -54,7 +54,7 @@ Agents are listed only where they apply. `browser-verifier` appears in the routi
 
 ## The capo
 
-> **Experimental, frozen.** Three rounds on real tasks from a production codebase ([bench/results_c.md](bench/results_c.md)) showed no quality gain over a single session, at about 2–3x the cost and about 2x the wall time. Use the crew without the capo unless you want to experiment.
+> **Experimental, frozen.** In the full-cycle bug-fix round, capo cost 2.8x as much and took 1.8x as long as solo, with no measured quality difference. The analysis round scored capo higher than solo, but the experiment is too small to establish whether that is a repeatable gain. The third round did not include capo. See [bench/results_c.md](bench/results_c.md) for the protocol and limits. Use the crew without the capo by default.
 
 Type `capo <task key>` in a new chat on your strongest model. The key is any id: `PROJ-142`, `issue-87`, `fix-login`.
 
@@ -67,9 +67,9 @@ Type `capo <task key>` in a new chat on your strongest model. The key is any id:
 
 7. `end_worker.py` ends the worker session once no PR is left to change. It stops the watchdog and ends only the claude process started with the worker's session id, and it refuses while the worker is mid-turn. The transcript stays, so `claude --resume <id>` still works.
 
-**When it pays off.** The capo carries its own context on every turn: the skill text, tool descriptions and the worker's events. On a test task with a six-line fix, the capo used more tokens than the worker it supervised. A single session is cheaper for small, well-defined changes. Use the capo for long or risky tasks: many steps, a PR with review rounds, or work where a wrong claim costs more than a second session. There, a weaker model as the worker and early catches by the capo can make up for the overhead. A local five-stage task ([bench/results_b.md](bench/results_b.md): 3 sessions per variant, one task, preliminary) showed no quality gain. A single session and a session told to use the agents both passed every stage on the first try, and the run with agents took about twice as long. On harder work ([bench/results_c.md](bench/results_c.md): an analysis task, a full-cycle bug fix and a pre-registered breadth task, all on Opus), the crew scored higher than a single session on the analysis task in all 3 independent pairs, and showed no difference on the two code-change tasks. Its cost ranged from about 20% more to less than a single session, and it kept a smaller main context. The capo added cost and time. Its only lead, on the analysis task, came from a single run with reports twice as long. To measure it on your own project, replay fixed bugs from git history with the fix's tests hidden, run each task with and without the plugin in separate worktrees, and count the runs that pass the hidden tests; meanwhile, check `task_cost.py` on your own tasks.
+**When it may pay off.** The capo carries its own context on every turn: the skill text, tool descriptions and worker events. On a test task with a six-line fix, it used more tokens than the worker it supervised. The available experiments do not show that the extra supervisor reliably improves outcomes, so consider it only when its monitoring and coordination are worth the additional time and cost to you. In Experiment C, crew was judged higher than solo in all three analysis-task pairs; on the bug-fix and breadth tasks, results were broadly similar, with small samples and some quality measures favoring solo. Cost ranged from about 20% higher to 6% lower in those code-task rounds, and crew used a smaller main-session context in the breadth task. These are preliminary results from one codebase, not a general performance guarantee. To measure it on your own project, replay fixed bugs from git history with the fix's tests hidden, run each task with and without the plugin in separate worktrees, and count the runs that pass the hidden tests; meanwhile, check `task_cost.py` on your own tasks.
 
-The capo issues a verdict (`READY FOR PR`, `READY WITH GAPS`, `NOT READY`) after checking each claim itself. See [skills/capo/SKILL.md](skills/capo/SKILL.md) for the full rules.
+The capo skill instructs the supervisor to check the worker's claims and issue a verdict (`READY FOR PR`, `READY WITH GAPS`, `NOT READY`). This is model-guided workflow, not an automated verification system. See [skills/capo/SKILL.md](skills/capo/SKILL.md) for the full rules.
 
 ## Watchdog
 

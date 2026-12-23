@@ -5,7 +5,7 @@
     {
       "name": "crew-capo",
       "source": "./",
-      "description": "Cheap-model subagents plus a capo supervisor with cost tracking and human approval gates. Add your own agents."
+      "description": "Focused subagents and task-level token reports for Claude Code, with an optional experimental supervisor. Add your own agents."
     }
   ]
 }

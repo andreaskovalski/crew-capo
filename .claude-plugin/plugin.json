@@ -1,6 +1,6 @@
 {
   "name": "crew-capo",
-  "description": "A crew of cheap-model subagents (code search, document reading, browser checks, test writing) plus a capo supervisor that watches a worker session, escalates commits/pushes/PRs to you, and tracks cost. Extensible with your own agents.",
+  "description": "A local Claude Code workflow plugin with focused subagents, task-level token reports, and an optional experimental supervisor. Extensible with your own agents.",
   "version": "1.0.0",
   "author": { "name": "Andrzej Kowalczuk" },
   "license": "MIT",
