@@ -1,6 +1,6 @@
 # crew-capo
 
-A local Claude Code plugin for structured coding work: focused subagents, task-level token reports, and an optional supervisor workflow. It works with any language and stack. The agents are available to Claude through session instructions; they are not launched automatically.
+An agentic software factory for Claude Code: focused subagents for search, docs, browser checks, tests and review, an independent review pass before work is reported done, approval prompts for risky writes, and per-task token reports. It works with any language and stack. The agents are available to Claude through session instructions; they are not launched automatically.
 
 - **Focused subagents.** Delegate code search, document reading, browser checks, test writing, or diff review when useful. The main session can stay focused on the task.
 - **Review workflow.** Session instructions ask Claude to run one independent `code-reviewer` pass before reporting a code change done (skipped for a change of a few lines). This is guidance to the model, not an enforced completion gate.
@@ -12,7 +12,7 @@ A local Claude Code plugin for structured coding work: focused subagents, task-l
 ## Install
 
 ```
-/plugin marketplace add <owner>/crew-capo
+/plugin marketplace add andreaskovalski/crew-capo
 /plugin install crew-capo@crew-capo
 ```
 
@@ -25,11 +25,11 @@ A local Claude Code plugin for structured coding work: focused subagents, task-l
 - **For `crew-capo:browser-verifier` only:** Node.js 18+, the Playwright MCP server registered under the name `playwright` (the agent's tools are named `mcp__playwright__browser_*`), and a Playwright browser.
 
 ```
-claude mcp add playwright -- npx @playwright/mcp@<pinned-version>
+claude mcp add playwright -- npx @playwright/mcp@0.0.88
 npx playwright install chromium
 ```
 
-Restart the session after adding the server. Without Playwright MCP the other three agents and the capo work as usual; `browser-verifier` simply has no tools. It opens its own browser profile and does not touch your tabs or sessions.
+Restart the session after adding the server. Without Playwright MCP the other four agents and the capo work as usual; `browser-verifier` simply has no tools. It opens its own browser profile and does not touch your tabs or sessions.
 
 ## The crew
 
@@ -38,7 +38,7 @@ Restart the session after adding the server. Without Playwright MCP the other th
 | `crew-capo:code-scout` | Haiku | Read-only code search, git history, "where is X used" |
 | `crew-capo:doc-reader` | Haiku | Long documents, logs, web research; returns a digest with sources and dates |
 | `crew-capo:browser-verifier` | Sonnet | Reproduces or verifies one behaviour in a real browser (needs the Playwright MCP server) |
-| `crew-capo:test-writer` | Sonnet | Writes behaviour tests, proves each one fails without the fix, edits test files only |
+| `crew-capo:test-writer` | Haiku | Writes behaviour tests, proves each one fails without the fix, edits test files only |
 | `crew-capo:code-reviewer` | Sonnet | Reviews the diff before commit or push: bugs, edge cases, unmet criteria, weak tests. Read-only |
 
 At session start a hook tells the main chat which agent takes which job: by default one line per agent and two rules (do it yourself when the path is known or one search answers it; call a claim verified only when the check proves that exact claim). Set the environment variable `CREW_HOOK` to change this:
